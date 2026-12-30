@@ -8,7 +8,15 @@ Um botão ao lado do relógio do Windows que joga a imagem do PC para a TV e tra
 
 Se o PC reiniciar com a TV ligada, ele volta nos monitores. O mod roda dentro do Explorer e não abre nenhum processo. Não precisa de root nem de TV LG.
 
-## Instalar
+## Instalar com o Claude
+
+Abra o Claude Code no computador e peça:
+
+> Clone https://github.com/disnu/tv-no-hdmi e instale neste PC.
+
+O Claude lê o [CLAUDE.md](CLAUDE.md), guia você pela janela do Windhawk e pergunta se quer também os projetos irmãos.
+
+## Instalar sem o Claude
 
 1. Instale o [Windhawk](https://windhawk.net).
 2. Crie um mod novo, apague o exemplo, cole o conteúdo de [`tv-no-hdmi.wh.cpp`](tv-no-hdmi.wh.cpp), compile e saia do modo de edição.
