@@ -2,7 +2,7 @@
 // @id              tv-hdmi
 // @name            TV no HDMI (liga/desliga)
 // @description     Botão na barra de tarefas: ON deixa a imagem só na TV, OFF volta aos monitores
-// @version         1.1
+// @version         1.3
 // @author          Feito em casa
 // @include         explorer.exe
 // @architecture    x86-64
@@ -50,6 +50,10 @@ HANDLE g_thread;
 HWND g_wnd;
 UINT g_msgBarra, g_msgPedido;
 bool g_temIcone, g_ligado;
+bool g_quer;           // o usuario deixou em ON
+bool g_saiu;           // a TV sumiu (desligada ou sem cabo) com o botao em ON
+int g_voltas;          // quantas vezes ja voltou sozinho para a TV desde a ultima piscada de energia
+ULONGLONG g_energia;   // quando a tomada caiu ou voltou
 ULONGLONG g_fimTroca;
 
 bool Ler(UINT32 quais, Config& c) {
@@ -182,14 +186,15 @@ bool Desligar() {
     return r == ERROR_SUCCESS;
 }
 
-// Nao salva no Windows: se o PC reiniciar com a TV ligada, ele volta nos monitores.
-PCWSTR Ligar() {
+// Salva no Windows: quando a energia do notebook pisca, a placa de video refaz as telas pelo que esta salvo, e a imagem fica na TV.
+// Por isso, ao desligar, hibernar ou perder a TV, Desligar() salva os monitores de novo.
+PCWSTR Ligar(bool guardar = true) {
     Config a, tv;
     if (!Ler(QDC_ONLY_ACTIVE_PATHS, a)) return L"Não consegui ler as telas.";
     if (!MontarTv(a, tv)) return L"Não achei a TV no HDMI. Veja se ela está ligada e se o cabo está encaixado.";
     Config outros = Separar(a, false);
-    if (!outros.p.empty()) Guardar(outros);
-    LONG r = Aplicar(tv, SDC_APPLY);
+    if (guardar && !outros.p.empty()) Guardar(outros);
+    LONG r = Aplicar(tv, SDC_APPLY | SDC_SAVE_TO_DATABASE);
     Wh_Log(L"so tv: %d", r);
     if (r != ERROR_SUCCESS) return L"O Windows não aceitou deixar só a TV.";
     Sleep(1500);
@@ -273,6 +278,8 @@ void Procurar(HWND w) {
     if (b) GetWindowThreadProcessId(b, &pid);
     if (pid != GetCurrentProcessId()) return;
     g_ligado = SoTvAtiva();
+    if (g_ligado && GetTickCount64() < 180000) Desligar(), g_ligado = SoTvAtiva();  // o PC caiu com a TV ligada
+    g_quer = g_ligado;
     Icone(NIM_ADD);
     if (!g_temIcone) return;
     if (!RegisterHotKey(w, 1, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, VK_F12)) Wh_Log(L"atalho ocupado");
@@ -289,8 +296,35 @@ void Trocar() {
         aviso = Ligar();
     }
     g_ligado = SoTvAtiva();
+    g_quer = g_ligado;
+    g_saiu = false;
     Icone(NIM_MODIFY, aviso);
     g_fimTroca = GetTickCount64();
+}
+
+// Reserva: se mesmo assim a imagem sair da TV logo depois de a energia piscar, volta para ela. Qualquer outra mudanca (Windows+P, TV desligada) e respeitada.
+void Conferir(HWND w) {
+    g_ligado = SoTvAtiva();
+    if (g_quer && !g_ligado) {
+        bool piscou = g_energia && GetTickCount64() - g_energia < 15000;
+        if (piscou && g_voltas < 5) {
+            g_voltas++;
+            PCWSTR erro = Ligar(false);  // as telas ainda podem estar voltando: vale a posicao guardada no clique
+            Wh_Log(L"energia piscou, voltando para a TV: %s", erro ? erro : L"ok");
+            g_ligado = SoTvAtiva();
+            g_fimTroca = GetTickCount64();
+            if (!g_ligado) SetTimer(w, T_ESTADO, 2000, nullptr);
+        } else {
+            g_quer = false;
+            Config a, tv;
+            g_saiu = Ler(QDC_ONLY_ACTIVE_PATHS, a) && !MontarTv(a, tv);
+        }
+    } else if (g_ligado && g_saiu) {  // religaram a TV: a imagem nao pula para ela sozinha
+        g_saiu = false;
+        Desligar();
+        g_ligado = SoTvAtiva();
+    }
+    if (g_temIcone) Icone(NIM_MODIFY);
 }
 
 LRESULT CALLBACK Proc(HWND w, UINT m, WPARAM a, LPARAM l) {
@@ -310,6 +344,17 @@ LRESULT CALLBACK Proc(HWND w, UINT m, WPARAM a, LPARAM l) {
         case WM_HOTKEY:
             Trocar();
             return 0;
+        case WM_ENDSESSION:
+            if (a && SoTvAtiva()) g_quer = false, Desligar();
+            return 0;
+        case WM_POWERBROADCAST:
+            if (a == PBT_APMSUSPEND && SoTvAtiva()) g_quer = false, Desligar();
+            if (a == PBT_APMPOWERSTATUSCHANGE && g_quer) {
+                if (GetTickCount64() - g_energia > 15000) g_voltas = 0;
+                g_energia = GetTickCount64();
+                SetTimer(w, T_ESTADO, 2500, nullptr);
+            }
+            return TRUE;
         case WM_DISPLAYCHANGE:
             SetTimer(w, T_ESTADO, 1500, nullptr);
             return 0;
@@ -321,8 +366,7 @@ LRESULT CALLBACK Proc(HWND w, UINT m, WPARAM a, LPARAM l) {
             }
             if (a == T_ESTADO) {
                 KillTimer(w, T_ESTADO);
-                g_ligado = SoTvAtiva();
-                if (g_temIcone) Icone(NIM_MODIFY);
+                Conferir(w);
             }
             return 0;
         case WM_SAIR:
