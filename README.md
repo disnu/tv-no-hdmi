@@ -6,7 +6,7 @@ Um botão ao lado do relógio do Windows que joga a imagem do PC para a TV e tra
 - **Desligado (cinza)**: a imagem volta aos monitores, na posição em que estavam.
 - **Ctrl+Alt+F12** faz o mesmo que o clique, mesmo sem ver a tela.
 
-Se o PC reiniciar com a TV ligada, ele volta nos monitores. O mod roda dentro do Explorer e não abre nenhum processo. Não precisa de root nem de TV LG.
+Se o PC reiniciar com a TV ligada, ele volta nos monitores. Se o carregador do notebook falhar por um instante, a imagem continua na TV. O mod roda dentro do Explorer e não abre nenhum processo. Não precisa de root nem de TV LG.
 
 ## Instalar com o Claude
 

@@ -58,6 +58,7 @@ Avise que as telas vão apagar por uns segundos. Peça para a pessoa clicar no b
 | "Não achei a TV no HDMI" | TV ligada e na entrada do PC? O ajuste do nome bate com o **começo** do nome que o Windows mostra? |
 | O clique não faz nada | Versão 1.0 tinha esse defeito depois de ligar o PC. Atualize |
 | Vai para a TV e volta sozinho | A TV não respondeu em 1,5 s. Veja o cabo e a entrada |
+| A imagem sai da TV quando o carregador falha | Versões antes da 1.3 tinham esse defeito. Atualize. Se a energia pisca muito, veja também o carregador e a tomada |
 | Não compila | O código colou inteiro, com os acentos certos? |
 
 Os registros do mod aparecem no Windhawk: nos detalhes do mod, aba avançada, ligue o log e abra a saída.
@@ -66,4 +67,4 @@ Se você corrigir algo para o PC da pessoa, mude só na cópia dela e conte o qu
 
 ## Como funciona
 
-Usa `SetDisplayConfig`. Ao ligar, guarda a posição dos monitores e deixa só a TV, sem salvar no Windows: se o PC reiniciar, ele volta nos monitores. Ao desligar, aplica o que guardou. Outros programas pedem a troca pela mensagem `TvNoHdmi.Trocar` (veja o README).
+Usa `SetDisplayConfig`. Ao ligar, guarda a posição dos monitores e deixa só a TV, e salva isso no Windows. Precisa salvar: quando a energia do notebook pisca, o Windows refaz as telas pelo que está salvo, e sem isso a imagem sairia da TV. Para ninguém ficar preso na TV, ele salva os monitores de novo quando o PC desliga, reinicia ou hiberna, e quando a TV some e volta. Ao desligar o botão, aplica o que guardou. Outros programas pedem a troca pela mensagem `TvNoHdmi.Trocar` (veja o README).
